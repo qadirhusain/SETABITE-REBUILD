@@ -1,0 +1,6 @@
+ALTER TABLE users
+    ADD COLUMN disabled_at TIMESTAMPTZ;
+ALTER TABLE users
+    ADD COLUMN disabled_by UUID REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE users
+    ADD COLUMN disabled_reason VARCHAR(255);
