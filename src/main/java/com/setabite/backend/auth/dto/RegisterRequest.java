@@ -33,4 +33,14 @@ public class RegisterRequest {
     @NotBlank(message = "City daalo")
     @Size(max = 100)
     private String city;
+
+    @NotBlank(message = "State chuno")
+    @Size(max = 100)
+    private String state;
+
+    @AssertTrue(message = "Terms aur Privacy Policy accept karna zaroori hai")
+    private boolean termsAccepted;
+
+    @AssertTrue(message = "18 saal ya usse zyada umar confirm karo")
+    private boolean adultConfirmed;
 }

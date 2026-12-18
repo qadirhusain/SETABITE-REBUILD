@@ -16,6 +16,7 @@ public class UserResponse {
     private String phone;
     private Role role;
     private String city;
+    private String state;
     private boolean emailVerified;
     private Instant createdAt;
 }

@@ -52,6 +52,9 @@ public class SecurityConfig {
                                 "/api/auth/google/login", "/api/auth/google/signup").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
+                        .requestMatchers("/api/influencer/**").hasRole("INFLUENCER")
+                        .requestMatchers("/api/shop/**").hasRole("SHOPKEEPER")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(errorHandler)

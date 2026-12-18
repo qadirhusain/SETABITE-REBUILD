@@ -56,6 +56,8 @@ management:
         include: health
 
 app:
+  storage:
+    local-dir: ${STORAGE_DIR:./private-uploads}
   redis:
     enabled: ${REDIS_ENABLED:false}
     key-prefix: ${REDIS_KEY_PREFIX:setabite:dev:v1:}
@@ -75,8 +77,9 @@ app:
     refresh-expiry-days: 7
   cookie:
     refresh-name: refresh_token
-    refresh-path: /api/auth/refresh
+    refresh-path: /api/auth
     secure: false        # production (HTTPS) mein true
     same-site: Lax
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+

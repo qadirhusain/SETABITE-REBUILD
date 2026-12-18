@@ -77,4 +77,11 @@ public class EmailService {
         msg.setText(text);
         sender.send(msg);
     }
+
+    @Async
+    public void sendNotification(String to, String name, String subject, String message) {
+        String text = "Hi " + name + ",\n\n" + message
+                + "\n\nPoori detail ke liye SETABITE mein login karke Notifications dekho.";
+        safeDeliver(to, "SETABITE - " + subject, text, message);
+    }
 }

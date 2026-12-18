@@ -1,5 +1,6 @@
 package com.setabite.backend.admin.service;
 
+import com.setabite.backend.audit.service.AuditService;
 import com.setabite.backend.auth.service.RefreshTokenService;
 import com.setabite.backend.common.dto.MessageResponse;
 import com.setabite.backend.common.exception.ApiException;
@@ -22,6 +23,7 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
     private final UserStatusService userStatusService;
+    private final AuditService audit;
 
     @Transactional
     public MessageResponse disable(UUID adminId, UUID targetId, String reason) {
@@ -42,6 +44,8 @@ public class AdminUserService {
         user.setDisabledBy(adminId);
         user.setDisabledReason(reason.trim());
 
+        audit.log(adminId, "USER_DISABLED", "USER", targetId, "enabled", "disabled, reason=" + reason.trim());
+
         userStatusService.evictAfterCommit(targetId);       // purana access token turant band
         // sabse last: yeh bulk update hai, pehle pending changes flush karke persistence context clear karta hai
         refreshTokenService.revokeAllForUser(targetId);
@@ -49,7 +53,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public MessageResponse enable(UUID targetId) {
+    public MessageResponse enable(UUID adminId, UUID targetId) {
         User user = find(targetId);
         if (!user.isDisabled()) {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_DISABLED", "Account disabled nahi hai");
@@ -58,6 +62,8 @@ public class AdminUserService {
         user.setDisabledAt(null);
         user.setDisabledBy(null);
         user.setDisabledReason(null);
+
+        audit.log(adminId, "USER_ENABLED", "USER", targetId, "disabled", "enabled");
 
         userStatusService.evictAfterCommit(targetId);
         return new MessageResponse("Account enable ho gaya. User ko dobara login karna padega.");

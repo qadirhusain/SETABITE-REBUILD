@@ -26,7 +26,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/enable")
-    public MessageResponse enable(@PathVariable UUID id) {
-        return adminUserService.enable(id);
+    public MessageResponse enable(@AuthenticationPrincipal AuthUser admin, @PathVariable UUID id) {
+        return adminUserService.enable(admin.id(), id);
     }
 }

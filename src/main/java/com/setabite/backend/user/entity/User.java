@@ -51,6 +51,18 @@ public class User extends BaseEntity {
     @Column(name = "disabled_reason", length = 255)
     private String disabledReason;
 
+    @Column(length = 100)
+    private String state;
+
+    @Column(name = "terms_accepted_at")
+    private Instant termsAcceptedAt;
+
+    @Column(name = "adult_confirmed_at")
+    private Instant adultConfirmedAt;
+
+    @Column(name = "deletion_requested_at")
+    private Instant deletionRequestedAt;
+
     public boolean isDisabled() {
         return disabledAt != null;
     }

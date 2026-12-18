@@ -1,10 +1,7 @@
 package com.setabite.backend.auth.dto;
 
 import com.setabite.backend.auth.enums.SignupRole;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -26,4 +23,14 @@ public class GoogleSignupRequest {
     @NotBlank(message = "Mobile number daalo")
     @Pattern(regexp = "^[6-9]\\d{9}$", message = "10 digit ka valid mobile number daalo")
     private String phone;
+
+    @NotBlank(message = "State chuno")
+    @Size(max = 100)
+    private String state;
+
+    @AssertTrue(message = "Terms aur Privacy Policy accept karna zaroori hai")
+    private boolean termsAccepted;
+
+    @AssertTrue(message = "18 saal ya usse zyada umar confirm karo")
+    private boolean adultConfirmed;
 }

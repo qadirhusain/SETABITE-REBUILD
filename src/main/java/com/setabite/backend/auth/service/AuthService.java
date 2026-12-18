@@ -4,6 +4,8 @@ import com.setabite.backend.auth.dto.*;
 import com.setabite.backend.auth.enums.OtpPurpose;
 import com.setabite.backend.common.dto.MessageResponse;
 import com.setabite.backend.common.exception.ApiException;
+import com.setabite.backend.location.entity.City;
+import com.setabite.backend.location.service.CityService;
 import com.setabite.backend.security.jwt.JwtService;
 import com.setabite.backend.security.jwt.TokenBlacklistService;
 import com.setabite.backend.user.dto.UserResponse;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -38,6 +41,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final TokenBlacklistService tokenBlacklistService;
+    private final CityService cityService;
 
     private String dummyHash;
 
@@ -51,6 +55,7 @@ public class AuthService {
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
+        City city = cityService.requireActive(request.getState(), request.getCity());
         String email = normalize(request.getEmail());
         User user = userRepository.findByEmail(email).orElse(null);
 
@@ -77,7 +82,11 @@ public class AuthService {
 
         modelMapper.map(request, user);                 // fullName, phone, city
         user.setEmail(email);
-        user.setCity(request.getCity().trim());
+        user.setState(city.getState());
+        user.setCity(city.getName());
+        Instant now = Instant.now();
+        user.setTermsAcceptedAt(now);
+        user.setAdultConfirmedAt(now);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.valueOf(request.getRole().name()));
         user.setEmailVerified(false);

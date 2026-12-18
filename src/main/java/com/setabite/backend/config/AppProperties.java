@@ -25,6 +25,7 @@ public class AppProperties {
     private Admin admin = new Admin();
     private RateLimit rateLimit = new RateLimit();
     private Redis redis = new Redis();
+    private Storage storage = new Storage();
 
     @Getter
     @Setter
@@ -45,7 +46,7 @@ public class AppProperties {
     @Setter
     public static class Cookie {
         private String refreshName = "refresh_token";
-        private String refreshPath = "/api/auth/refresh";
+        private String refreshPath = "/api/auth";
         private boolean secure = false;
         private String sameSite = "Lax";
     }
@@ -98,5 +99,11 @@ public class AppProperties {
     public static class Redis {
         private boolean enabled = false;
         private String keyPrefix = "setabite:dev:v1:";
+    }
+
+    @Getter
+    @Setter
+    public static class Storage {
+        private String localDir = "./private-uploads";
     }
 }
