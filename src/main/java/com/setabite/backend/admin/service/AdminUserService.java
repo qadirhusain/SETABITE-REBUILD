@@ -4,6 +4,7 @@ import com.setabite.backend.audit.service.AuditService;
 import com.setabite.backend.auth.service.RefreshTokenService;
 import com.setabite.backend.common.dto.MessageResponse;
 import com.setabite.backend.common.exception.ApiException;
+import com.setabite.backend.hiring.service.HireRequestService;
 import com.setabite.backend.security.UserStatusService;
 import com.setabite.backend.user.enums.Role;
 import com.setabite.backend.user.entity.User;
@@ -24,6 +25,7 @@ public class AdminUserService {
     private final RefreshTokenService refreshTokenService;
     private final UserStatusService userStatusService;
     private final AuditService audit;
+    private final HireRequestService hireRequests;
 
     @Transactional
     public MessageResponse disable(UUID adminId, UUID targetId, String reason) {
@@ -45,7 +47,7 @@ public class AdminUserService {
         user.setDisabledReason(reason.trim());
 
         audit.log(adminId, "USER_DISABLED", "USER", targetId, "enabled", "disabled, reason=" + reason.trim());
-
+        hireRequests.onUserDisabled(targetId, user.getRole(), adminId);
         userStatusService.evictAfterCommit(targetId);       // purana access token turant band
         // sabse last: yeh bulk update hai, pehle pending changes flush karke persistence context clear karta hai
         refreshTokenService.revokeAllForUser(targetId);
