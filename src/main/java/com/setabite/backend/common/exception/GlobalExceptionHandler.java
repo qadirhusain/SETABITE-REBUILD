@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -43,7 +45,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
         return build(HttpStatus.CONFLICT, "CONFLICT",
-                "Data conflict hua, shayad yeh email pehle se registered hai", Map.of());
+                "Data conflict hua: shayad yeh detail pehle se kahin use ho rahi hai ya kisi ne abhi badal di. "
+                        + "Dobara try karo.", Map.of());
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
@@ -60,6 +63,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
         return build(HttpStatus.BAD_REQUEST, "FILE_REQUIRED", "File chuno (form-data key: file)", Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+                "'" + ex.getName() + "' ki value galat hai", Map.of());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParam(MissingServletRequestParameterException ex) {
+        return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+                "'" + ex.getParameterName() + "' dena zaroori hai", Map.of());
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message,

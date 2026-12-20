@@ -9,6 +9,8 @@ import com.setabite.backend.influencer.enums.ShopScope;
 import com.setabite.backend.influencer.repository.InfluencerProfileRepository;
 import com.setabite.backend.plan.entity.Plan;
 import com.setabite.backend.plan.repository.PlanRepository;
+import com.setabite.backend.shop.entity.ShopProfile;
+import com.setabite.backend.shop.repository.ShopProfileRepository;
 import com.setabite.backend.user.entity.User;
 import com.setabite.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,16 +32,21 @@ public class ShopInfluencerService {
     private final UserRepository userRepository;
     private final PlanRepository planRepository;
     private final PublicInfluencerService publicService;
+    private final ShopProfileRepository shopProfiles;
 
     /**
-     * Shopkeeper ki "same city" = users.state + users.city dono same (V1: signup ki dropdown wali).
-     * Shop profile (verification) aane par yahin se wahan ka state/city lenge.
+     * Shopkeeper ki "same city" = state + city dono same. Shop verification profile (shop_profiles) bhari hai
+     * toh wahan ki state/city, warna signup wali (users).
      */
     @Transactional(readOnly = true)
     public ShopListResponse list(UUID shopUserId, ShopScope scope, UUID planId, String niche, int page, int size) {
         User shop = userRepository.findById(shopUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User nahi mila"));
-        if (shop.getState() == null || shop.getCity() == null || shop.getCity().isBlank()) {
+        var shopProfile = shopProfiles.findByUserId(shopUserId)
+                .filter(sp -> sp.getState() != null && sp.getCity() != null && !sp.getCity().isBlank());
+        final String shopState = shopProfile.map(ShopProfile::getState).orElse(shop.getState());
+        final String shopCity = shopProfile.map(ShopProfile::getCity).orElse(shop.getCity());
+        if (shopState == null || shopCity == null || shopCity.isBlank()) {
             throw new ApiException(HttpStatus.CONFLICT, "LOCATION_MISSING",
                     "Pehle apni state aur city set karo");
         }
@@ -50,17 +57,17 @@ public class ShopInfluencerService {
         String n = niche == null ? "" : niche.trim().toLowerCase(Locale.ROOT);
 
         Page<InfluencerProfile> result = switch (scope) {
-            case INCLUDED -> profiles.searchSameCity(InfluencerStatus.VERIFIED, shop.getState(), shop.getCity(),
+            case INCLUDED -> profiles.searchSameCity(InfluencerStatus.VERIFIED, shopState, shopCity,
                     cap, n, pageable);
-            case SAME_CITY -> profiles.searchSameCity(InfluencerStatus.VERIFIED, shop.getState(), shop.getCity(),
+            case SAME_CITY -> profiles.searchSameCity(InfluencerStatus.VERIFIED, shopState, shopCity,
                     0L, n, pageable);
-            case OTHER_CITY -> profiles.searchOtherCity(InfluencerStatus.VERIFIED, shop.getState(), shop.getCity(),
+            case OTHER_CITY -> profiles.searchOtherCity(InfluencerStatus.VERIFIED, shopState, shopCity,
                     n, pageable);
         };
 
         var views = publicService.toViews(result);
         var shopViews = views.items().stream().map(v -> {
-            boolean sameCity = shop.getState().equals(v.state()) && shop.getCity().equals(v.city());
+            boolean sameCity = shopState.equals(v.state()) && shopCity.equals(v.city());
             boolean included = sameCity && v.feePerVideoPaise() != null && v.feePerVideoPaise() <= cap;
             return new ShopView(v, sameCity, included);
         }).toList();

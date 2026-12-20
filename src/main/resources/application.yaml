@@ -73,7 +73,7 @@ app:
     from: ${spring.mail.username:}
   jwt:
     secret: ${JWT_SECRET}
-    access-expiry-minutes: 15
+    access-expiry-minutes: 60
     refresh-expiry-days: 7
   cookie:
     refresh-name: refresh_token

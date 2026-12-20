@@ -10,6 +10,14 @@ public final class Hashing {
     private Hashing() {
     }
 
+    public static String sha256Hex(byte[] value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public static String sha256Hex(String value) {
         try {
             return HexFormat.of().formatHex(
