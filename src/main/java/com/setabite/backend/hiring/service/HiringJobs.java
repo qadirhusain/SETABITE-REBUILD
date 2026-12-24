@@ -1,5 +1,6 @@
 package com.setabite.backend.hiring.service;
 
+import com.setabite.backend.payment.service.PaymentSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,12 +19,16 @@ public class HiringJobs {
     private final HireRequestService hireRequests;
     private final HireVideoService hireVideos;
     private final OrderLifecycleService lifecycle;
+    private final PaymentSyncService paymentSync;
 
     // har 10 minute: 48h jawab, 24h extra payment, 3 din auto approve
     @Scheduled(cron = "${app.hiring.cron.frequent:0 */10 * * * *}")
     public void frequent() {
         each("jawab time out", jobs.respondOverdue(), hireRequests::timeoutIfDue);
-        each("extra payment time out", jobs.payOverdue(), hireRequests::cancelUnpaidIfDue);
+        each("extra payment time out", jobs.payOverdue(), id -> {
+            paymentSync.syncHire(id);              // Razorpay se confirm, tabhi cancel
+            hireRequests.cancelUnpaidIfDue(id);
+        });
         each("video auto approve", jobs.reviewOverdue(), hireVideos::autoApprove);
     }
 

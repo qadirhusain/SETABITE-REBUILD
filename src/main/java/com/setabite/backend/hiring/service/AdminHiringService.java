@@ -8,6 +8,7 @@ import com.setabite.backend.hiring.entity.HireRequest;
 import com.setabite.backend.hiring.entity.HireVideo;
 import com.setabite.backend.hiring.entity.PlanOrder;
 import com.setabite.backend.hiring.enums.HireStatus;
+import com.setabite.backend.hiring.enums.OrderStatus;
 import com.setabite.backend.hiring.enums.VideoStatus;
 import com.setabite.backend.hiring.repository.HireRequestRepository;
 import com.setabite.backend.hiring.repository.HireVideoRepository;
@@ -117,6 +118,9 @@ public class AdminHiringService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SAME_INFLUENCER", "Doosra influencer chuno");
         }
         PlanOrder o = lifecycle.lock(old.getOrderId());
+        if (o.getStatus() == OrderStatus.REFUNDED) {
+            throw new ApiException(HttpStatus.CONFLICT, "ORDER_REFUNDED", "Refund wale order par reassign nahi hota");
+        }
         InfluencerProfile inf = influencers.findById(req.influencerId()).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "INFLUENCER_NOT_FOUND", "Influencer nahi mila"));
         hireRequests.assertHireable(inf);

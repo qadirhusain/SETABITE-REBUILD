@@ -69,4 +69,8 @@ public interface HireRequestRepository extends JpaRepository<HireRequest, UUID> 
     @Query("select r from HireRequest r where r.status = :status and r.respondBy > :now and r.respondBy <= :until")
     List<HireRequest> findRespondDueBetween(@Param("status") HireStatus status, @Param("now") Instant now,
                                             @Param("until") Instant until, Pageable pageable);
+
+    @Query("select r.id from HireRequest r where r.orderId = :orderId and r.status in :statuses")
+    List<UUID> findIdsByOrderAndStatuses(@Param("orderId") UUID orderId,
+                                         @Param("statuses") Collection<HireStatus> statuses);
 }

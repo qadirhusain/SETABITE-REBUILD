@@ -56,6 +56,19 @@ management:
         include: health
 
 app:
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  invoice:
+    seller-name: ${INVOICE_SELLER_NAME:SETABITE}
+    seller-gstin: ${INVOICE_GSTIN:}
+    seller-address: ${INVOICE_ADDRESS:}
+    seller-state: ${INVOICE_STATE:Uttar Pradesh}
+  hiring:
+    cron:
+      frequent: "*/20 * * * * *"   # har 20 second
+      hourly: "*/30 * * * * *"   # har 30 second
   storage:
     local-dir: ${STORAGE_DIR:./private-uploads}
   redis:

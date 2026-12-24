@@ -33,4 +33,8 @@ public interface PlanOrderRepository extends JpaRepository<PlanOrder, UUID> {
     @Query("select o from PlanOrder o where o.status = :status and o.expiresAt > :now and o.expiresAt <= :until")
     List<PlanOrder> findExpiringBetween(@Param("status") OrderStatus status, @Param("now") Instant now,
                                         @Param("until") Instant until, Pageable pageable);
+
+    @Query("select o.id from PlanOrder o where o.status = :status and o.createdAt < :before order by o.createdAt")
+    List<UUID> findStale(@Param("status") OrderStatus status, @Param("before") Instant before, Pageable pageable);
+
 }

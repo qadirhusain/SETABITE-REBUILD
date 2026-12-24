@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Checkout test</title>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<p><label for="token"></label><input id="token" placeholder="shopkeeper access token" size="60"></p>
+<p><label for="type"></label><select id="type"><option value="orders">Plan order</option><option value="hire-requests">Extra fee</option></select>
+    <label for="id"></label><input id="id" placeholder="order / request UUID" size="40"></p>
+<button onclick="pay()">Pay</button>
+<pre id="out"></pre>
+<script>
+    const API = "http://localhost:8080/api/shop";
+    const $ = i => document.getElementById(i);
+    const log = x => $("out").textContent += JSON.stringify(x) + "\n";
+
+    async function call(path, body) {
+        const res = await fetch(API + path, {
+            method: "POST",
+            headers: { Authorization: "Bearer " + $("token").value.trim(), "Content-Type": "application/json" },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await res.json();
+        log(data);
+        if (!res.ok) throw new Error(data.code);
+        return data;
+    }
+
+    async function pay() {
+        const c = await call(`/${$("type").value}/${$("id").value.trim()}/pay`);
+        const rzp = new Razorpay({
+            key: c.keyId, order_id: c.razorpayOrderId, amount: c.amountPaise, currency: c.currency,
+            name: "SETABITE", description: c.description,
+            handler: r => call("/payments/verify", {
+                razorpayOrderId: r.razorpay_order_id,
+                razorpayPaymentId: r.razorpay_payment_id,
+                razorpaySignature: r.razorpay_signature
+            })
+        });
+        rzp.on("payment.failed", r => log(r.error.description));
+        rzp.open();
+    }
+</script>

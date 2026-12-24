@@ -20,6 +20,7 @@ import com.setabite.backend.influencer.enums.InfluencerStatus;
 import com.setabite.backend.influencer.repository.InfluencerProfileRepository;
 import com.setabite.backend.notification.enums.NotificationType;
 import com.setabite.backend.notification.service.NotificationService;
+import com.setabite.backend.payment.repository.PayoutRepository;
 import com.setabite.backend.shop.entity.ShopProfile;
 import com.setabite.backend.shop.repository.ShopProfileRepository;
 import com.setabite.backend.user.entity.User;
@@ -57,6 +58,7 @@ public class HireRequestService {
     private final OrderLifecycleService lifecycle;
     private final NotificationService notifications;
     private final ApplicationEventPublisher events;
+    private final PayoutRepository payouts;
 
     // ===== shopkeeper: request banana =====
 
@@ -429,7 +431,7 @@ public class HireRequestService {
         return mapper.requestView(r, true);
     }
 
-    /** Kamaai: approved videos x rate (+ travel request poori hone par). Payout status V13 mein jodenge. */
+    /** Kamaai: approved videos x rate (+ travel request poori hone par). Payout status payouts table se. */
     @Transactional(readOnly = true)
     public EarningsView earnings(UUID userId) {
         InfluencerProfile inf = influencerOf(userId);
@@ -447,8 +449,10 @@ public class HireRequestService {
                 completed++;
             }
             ShopProfile shop = orders.findById(r.getOrderId()).flatMap(o -> shops.findById(o.getShopId())).orElse(null);
+            String payoutStatus = payouts.findByHireRequestId(r.getId())
+                    .map(x -> x.getStatus().name()).orElse("PENDING");
             items.add(new EarningItem(r.getId(), shop == null ? null : shop.getShopName(), r.getStatus(),
-                    r.getVideoCount(), approved, r.getRatePaise(), r.getTravelPaise(), earned, "PENDING"));
+                    r.getVideoCount(), approved, r.getRatePaise(), r.getTravelPaise(), earned, payoutStatus));
         }
         return new EarningsView(total, completed, items);
     }

@@ -13,6 +13,7 @@ import com.setabite.backend.hiring.repository.OrderServiceItemRepository;
 import com.setabite.backend.hiring.repository.PlanOrderRepository;
 import com.setabite.backend.notification.enums.NotificationType;
 import com.setabite.backend.notification.service.NotificationService;
+import com.setabite.backend.payment.repository.PaymentRepository;
 import com.setabite.backend.plan.entity.Plan;
 import com.setabite.backend.plan.repository.PlanRepository;
 import com.setabite.backend.shop.entity.ShopProfile;
@@ -45,6 +46,7 @@ public class PlanOrderService {
     private final HiringMapper mapper;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final PaymentRepository payments;
 
     // ===== shopkeeper =====
 
@@ -130,6 +132,9 @@ public class PlanOrderService {
         if (o.getStatus() != OrderStatus.ACTIVE && o.getStatus() != OrderStatus.EXPIRED) {
             throw new ApiException(HttpStatus.CONFLICT, "ORDER_NOT_EXTENDABLE",
                     "Sirf ACTIVE ya EXPIRED order badhaya ja sakta hai");
+        }
+        if (payments.planWasRefunded(o.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "ORDER_REFUNDED", "Refund wala order extend nahi hota");
         }
         Instant now = Instant.now();
         Instant floor = o.getExpiresAt() != null && o.getExpiresAt().isAfter(now) ? o.getExpiresAt() : now;

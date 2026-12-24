@@ -26,6 +26,8 @@ public class AppProperties {
     private RateLimit rateLimit = new RateLimit();
     private Redis redis = new Redis();
     private Storage storage = new Storage();
+    private Razorpay razorpay = new Razorpay();
+    private Invoice invoice = new Invoice();
 
     @Getter
     @Setter
@@ -105,5 +107,23 @@ public class AppProperties {
     @Setter
     public static class Storage {
         private String localDir = "./private-uploads";
+    }
+
+    @Getter
+    @Setter
+    public static class Razorpay {
+        private String keyId = "";
+        private String keySecret = "";
+        private String webhookSecret = "";
+        private String baseUrl = "https://api.razorpay.com/v1";
+    }
+
+    @Getter
+    @Setter
+    public static class Invoice {
+        private String sellerName = "SETABITE";
+        private String sellerGstin = "";
+        private String sellerAddress = "";
+        private String sellerState = "Uttar Pradesh";
     }
 }

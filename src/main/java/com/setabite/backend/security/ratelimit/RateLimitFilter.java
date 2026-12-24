@@ -28,7 +28,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;                                   // CORS preflight count nahi hota
         }
-        return !request.getRequestURI().startsWith("/api/");   // health check waghera par limit nahi
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/api/") || uri.startsWith("/api/webhooks/");
     }
 
     @Override
