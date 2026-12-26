@@ -34,4 +34,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     int insertIfNew(@Param("id") UUID id, @Param("userId") UUID userId, @Param("type") String type,
                     @Param("message") String message, @Param("link") String link,
                     @Param("dedupeKey") String dedupeKey);
+
+    @Modifying
+    @Query("delete from Notification n where n.userId = :userId")
+    int deleteByUser(@Param("userId") UUID userId);
 }

@@ -37,7 +37,7 @@ public interface InfluencerProfileRepository extends JpaRepository<InfluencerPro
 
     // khali string = filter nahi. Disabled users listing se hide
     @Query("select p from InfluencerProfile p join User u on u.id = p.userId "
-            + "where p.status = :status and u.disabledAt is null "
+            + "where p.status = :status and u.disabledAt is null and u.deletionRequestedAt is null "
             + "and (:state = '' or p.state = :state) "
             + "and (:city = '' or p.city = :city) "
             + "and (:niche = '' or lower(p.niche) = :niche)")
@@ -46,7 +46,7 @@ public interface InfluencerProfileRepository extends JpaRepository<InfluencerPro
                                          @Param("niche") String niche, Pageable pageable);
 
     @Query("select p from InfluencerProfile p join User u on u.id = p.userId "
-            + "where p.id = :id and p.status = :status and u.disabledAt is null")
+            + "where p.id = :id and p.status = :status and u.disabledAt is null and u.deletionRequestedAt is null")
     Optional<InfluencerProfile> findPublicById(@Param("id") UUID id, @Param("status") InfluencerStatus status);
 
     // bulk update: @Version aage nahi badhta, isliye admin ka version check hourly job se na toote
@@ -56,7 +56,7 @@ public interface InfluencerProfileRepository extends JpaRepository<InfluencerPro
 
     // maxFee 0 = fee ki koi limit nahi
     @Query("select p from InfluencerProfile p join User u on u.id = p.userId "
-            + "where p.status = :status and u.disabledAt is null and p.state = :state and p.city = :city "
+            + "where p.status = :status and u.disabledAt is null and u.deletionRequestedAt is null and p.state = :state and p.city = :city "
             + "and (:maxFee = 0L or p.feePerVideoPaise <= :maxFee) "
             + "and (:niche = '' or lower(p.niche) = :niche)")
     Page<InfluencerProfile> searchSameCity(@Param("status") InfluencerStatus status, @Param("state") String state,
@@ -64,7 +64,7 @@ public interface InfluencerProfileRepository extends JpaRepository<InfluencerPro
                                            @Param("niche") String niche, Pageable pageable);
 
     @Query("select p from InfluencerProfile p join User u on u.id = p.userId "
-            + "where p.status = :status and u.disabledAt is null and (p.state <> :state or p.city <> :city) "
+            + "where p.status = :status and u.disabledAt is null and u.deletionRequestedAt is null and u.deletionRequestedAt is null and (p.state <> :state or p.city <> :city) "
             + "and (:niche = '' or lower(p.niche) = :niche)")
     Page<InfluencerProfile> searchOtherCity(@Param("status") InfluencerStatus status, @Param("state") String state,
                                             @Param("city") String city, @Param("niche") String niche,

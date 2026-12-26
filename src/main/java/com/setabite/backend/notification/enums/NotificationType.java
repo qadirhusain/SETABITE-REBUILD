@@ -38,5 +38,10 @@ public enum NotificationType {
     REFUND_INITIATED,
     PAYMENT_ALERT,
     REFUND_PROCESSED,
-    PAYOUT_PAID
+    PAYOUT_PAID,
+
+    // ---- V15 ----
+    CONTACT_NEW,
+    ACCOUNT_DELETION_REQUESTED,
+    TRAVEL_CHARGE_PENDING
 }

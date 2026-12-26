@@ -10,6 +10,7 @@ import com.setabite.backend.hiring.repository.HireRequestRepository;
 import com.setabite.backend.hiring.repository.HireVideoRepository;
 import com.setabite.backend.hiring.repository.PlanOrderRepository;
 import com.setabite.backend.notification.enums.NotificationType;
+import com.setabite.backend.notification.service.AdminNotifier;
 import com.setabite.backend.notification.service.NotificationService;
 import com.setabite.backend.shop.repository.ShopProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class HiringJobService {
     private final ShopProfileRepository shops;
     private final HiringParties partiesLookup;
     private final NotificationService notifications;
+    private final AdminNotifier adminNotifier;
 
     @Transactional(readOnly = true)
     public List<UUID> respondOverdue() {
@@ -43,6 +45,23 @@ public class HiringJobService {
     @Transactional(readOnly = true)
     public List<UUID> payOverdue() {
         return requests.findIdsPayOverdue(HireStatus.AWAITING_PAYMENT, Instant.now(), BATCH);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> travelOverdue() {
+        return requests.findIdsTravelPending(HireStatus.AWAITING_PAYMENT,
+                Instant.now().minus(HiringRules.TRAVEL_WINDOW), BATCH);
+    }
+
+    /** Aadha time nikal gaya aur travel kharcha nahi daala: admin ko yaad dilao. */
+    @Transactional
+    public void remindAdminsTravel() {
+        Instant halfway = Instant.now().minus(HiringRules.TRAVEL_WINDOW.dividedBy(2));
+        for (UUID id : requests.findIdsTravelPending(HireStatus.AWAITING_PAYMENT, halfway, BATCH)) {
+            adminNotifier.notifyAdmins(NotificationType.TRAVEL_CHARGE_PENDING,
+                    "Travel kharcha abhi tak nahi daala. 24 ghante se kam bache hain, warna request cancel hogi.",
+                    "/admin/hire-requests/" + id, "TRAVEL_REMIND:" + id, "Travel kharcha baaki hai");
+        }
     }
 
     @Transactional(readOnly = true)

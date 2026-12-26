@@ -63,6 +63,10 @@ public class User extends BaseEntity {
     @Column(name = "deletion_requested_at")
     private Instant deletionRequestedAt;
 
+    // personal data mit chuka hai (row hisaab ke liye rehti hai)
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public boolean isDisabled() {
         return disabledAt != null;
     }

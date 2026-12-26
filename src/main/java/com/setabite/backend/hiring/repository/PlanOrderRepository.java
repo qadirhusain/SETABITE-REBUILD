@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,4 +38,5 @@ public interface PlanOrderRepository extends JpaRepository<PlanOrder, UUID> {
     @Query("select o.id from PlanOrder o where o.status = :status and o.createdAt < :before order by o.createdAt")
     List<UUID> findStale(@Param("status") OrderStatus status, @Param("before") Instant before, Pageable pageable);
 
+    List<PlanOrder> findByShopIdAndStatusIn(UUID shopId, Collection<OrderStatus> statuses);
 }

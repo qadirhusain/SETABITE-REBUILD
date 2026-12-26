@@ -64,4 +64,6 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Transactional
     @Query("update Payment p set p.lastCheckedAt = :now where p.id = :id")
     void touch(@Param("id") UUID id, @Param("now") Instant now);
+
+    boolean existsByUserIdAndDisputedAtIsNotNull(UUID userId);
 }

@@ -32,6 +32,7 @@ public class RateLimitService {
             case OTP -> config.getOtp();
             case REFRESH -> config.getRefresh();
             case GENERAL -> config.getGeneral();
+            case CONTACT -> config.getContact();
         };
     }
 }

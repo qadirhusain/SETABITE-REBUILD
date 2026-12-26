@@ -17,6 +17,8 @@ public final class HiringRules {
 
     public static final Duration RESPOND_WINDOW = Duration.ofHours(48);
     public static final Duration PAY_WINDOW = Duration.ofHours(24);
+    /** Doosri city: accept ke baad admin ko travel kharcha daalne ka time. */
+    public static final Duration TRAVEL_WINDOW = Duration.ofHours(48);
     public static final Duration REVIEW_WINDOW = Duration.ofDays(3);
     public static final int WEBSITE_DAYS = 15;
 

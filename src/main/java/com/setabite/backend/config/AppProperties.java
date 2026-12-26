@@ -28,6 +28,7 @@ public class AppProperties {
     private Storage storage = new Storage();
     private Razorpay razorpay = new Razorpay();
     private Invoice invoice = new Invoice();
+    private Account account = new Account();
 
     @Getter
     @Setter
@@ -85,6 +86,7 @@ public class AppProperties {
         private Rule otp = new Rule(10, 60);
         private Rule refresh = new Rule(120, 60);
         private Rule general = new Rule(300, 60);
+        private Rule contact = new Rule(10, 3600);    // contact form: 10 / 1 ghanta per IP
     }
 
     @Getter
@@ -125,5 +127,12 @@ public class AppProperties {
         private String sellerGstin = "";
         private String sellerAddress = "";
         private String sellerState = "Uttar Pradesh";
+    }
+
+    @Getter
+    @Setter
+    public static class Account {
+        private int deletionGraceDays = 7;
+        private String deletionCron = "0 0 4 * * *";
     }
 }

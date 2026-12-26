@@ -19,6 +19,7 @@ import com.setabite.backend.influencer.entity.InfluencerProfile;
 import com.setabite.backend.influencer.enums.InfluencerStatus;
 import com.setabite.backend.influencer.repository.InfluencerProfileRepository;
 import com.setabite.backend.notification.enums.NotificationType;
+import com.setabite.backend.notification.service.AdminNotifier;
 import com.setabite.backend.notification.service.NotificationService;
 import com.setabite.backend.payment.repository.PayoutRepository;
 import com.setabite.backend.shop.entity.ShopProfile;
@@ -59,14 +60,18 @@ public class HireRequestService {
     private final NotificationService notifications;
     private final ApplicationEventPublisher events;
     private final PayoutRepository payouts;
+    private final AdminNotifier adminNotifier;
 
     // ===== shopkeeper: request banana =====
 
-    /** Credit "hold": order row lock ke saath, taaki do tab se credit do baar use na ho. */
+    /**
+     * Credit "hold": order row lock ke saath, taaki do tab se credit do baar use na ho.
+     */
     @Transactional
     public HireRequestView create(UUID userId, UUID orderId, CreateHireRequest req) {
         ShopProfile shop = shops.findByUserId(userId).orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN,
                 "SHOP_NOT_FOUND", "Pehle shop profile banao"));
+        assertNotLeaving(userId);
         PlanOrder o = lifecycle.lock(orderId);
         if (!o.getShopId().equals(shop.getId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order nahi mila");
@@ -134,7 +139,8 @@ public class HireRequestService {
 
     public void assertHireable(InfluencerProfile inf) {
         User u = users.findById(inf.getUserId()).orElse(null);
-        if (inf.getStatus() != InfluencerStatus.VERIFIED || u == null || u.isDisabled()) {
+        if (inf.getStatus() != InfluencerStatus.VERIFIED || u == null || u.isDisabled()
+                || u.getDeletionRequestedAt() != null) {
             throw new ApiException(HttpStatus.CONFLICT, "INFLUENCER_UNAVAILABLE",
                     "Ye influencer abhi hire ke liye available nahi hai");
         }
@@ -156,6 +162,7 @@ public class HireRequestService {
         if (r.getRespondBy() != null && r.getRespondBy().isBefore(now)) {
             throw new ApiException(HttpStatus.CONFLICT, "REQUEST_EXPIRED", "Jawab dene ka time khatam ho gaya");
         }
+        assertNotLeaving(userId);
         r.setAcceptedAt(now);
         Parties p = partiesLookup.of(r);
 
@@ -164,8 +171,11 @@ public class HireRequestService {
             r.setPayBy(null);
             notifications.notify(p.shopUserId(), NotificationType.HIRE_ACCEPTED,
                     p.influencerName() + " ne request accept kar li. Doosri city hone ke kaaran travel kharcha "
-                            + "tay hone ke baad payment ki detail aayegi.",
+                            + "48 ghante ke andar tay hoga, uske baad payment ki detail aayegi.",
                     "/shop/hire-requests/" + r.getId(), "HIRE_ACCEPTED:" + r.getId(), "Request accept hui");
+            adminNotifier.notifyAdmins(NotificationType.TRAVEL_CHARGE_PENDING,
+                    "Doosri city ki request accept hui: 48 ghante mein travel kharcha daalo, warna cancel ho jayegi.",
+                    "/admin/hire-requests/" + r.getId(), "TRAVEL_NEEDED:" + r.getId(), "Travel kharcha daalna hai");
         } else if (r.getExtraPaise() > 0) {
             r.setStatus(HireStatus.AWAITING_PAYMENT);
             r.setPayBy(now.plus(HiringRules.PAY_WINDOW));
@@ -225,7 +235,9 @@ public class HireRequestService {
 
     // ===== V13 (payments) ke liye hooks =====
 
-    /** Extra payment ka server-side amount (GST ke saath). Frontend se amount kabhi nahi liya jaata. */
+    /**
+     * Extra payment ka server-side amount (GST ke saath). Frontend se amount kabhi nahi liya jaata.
+     */
     @Transactional(readOnly = true)
     public long extraPayableFor(UUID userId, UUID requestId) {
         ShopProfile shop = shops.findByUserId(userId).orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN,
@@ -245,7 +257,9 @@ public class HireRequestService {
         return payable;
     }
 
-    /** Extra payment verify hone par V13 call kare. Do baar call safe. Kisi aur status mein exception: V13 refund kare. */
+    /**
+     * Extra payment verify hone par V13 call kare. Do baar call safe. Kisi aur status mein exception: V13 refund kare.
+     */
     @Transactional
     public void markExtraPaid(UUID requestId) {
         HireRequest r = requests.findByIdForUpdate(requestId).orElseThrow(this::notFound);
@@ -302,7 +316,9 @@ public class HireRequestService {
         lifecycle.recheckCompletion(r.getOrderId());
     }
 
-    /** CANCELLED / TIMED_OUT: credit wapas, video rows hatti, V13 ko refund ka event. Request pehle se locked ho. */
+    /**
+     * CANCELLED / TIMED_OUT: credit wapas, video rows hatti, V13 ko refund ka event. Request pehle se locked ho.
+     */
     public void cancelInternal(HireRequest r, HireStatus end, UUID cancelledBy, String reason) {
         if (videos.countByHireRequestIdAndStatusIn(r.getId(), DELIVERED) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "HAS_APPROVED_VIDEOS",
@@ -363,9 +379,48 @@ public class HireRequestService {
         cancelInternal(r, HireStatus.CANCELLED, null, "Extra payment 24 ghante mein nahi aayi");
     }
 
+    /** Admin ne travel kharcha time par nahi daala: request band, shop ka credit wapas. */
+    @Transactional
+    public void cancelTravelPendingIfDue(UUID requestId) {
+        HireRequest r = requests.findByIdForUpdate(requestId).orElse(null);
+        if (r == null || r.getStatus() != HireStatus.AWAITING_PAYMENT || !r.isOtherCity()
+                || r.getTravelPaise() != null || r.getAcceptedAt() == null
+                || r.getAcceptedAt().plus(HiringRules.TRAVEL_WINDOW).isAfter(Instant.now())) {
+            return;
+        }
+        cancelInternal(r, HireStatus.CANCELLED, null, "Travel kharcha 48 ghante mein tay nahi hua");
+    }
+
+    /** Influencer account delete maang raha hai: jin requests ka jawab nahi diya woh reject (credit wapas). */
+    @Transactional
+    public void rejectPendingForLeavingInfluencer(UUID influencerId) {
+        for (HireRequest row : requests.findByInfluencerIdAndStatusIn(influencerId,
+                EnumSet.of(HireStatus.REQUESTED))) {
+            HireRequest r = requests.findByIdForUpdate(row.getId()).orElse(null);
+            if (r == null || r.getStatus() != HireStatus.REQUESTED) {
+                continue;
+            }
+            r.setStatus(HireStatus.REJECTED);
+            r.setCancelReason("Influencer ab available nahi hai");
+            Parties p = partiesLookup.of(r);
+            notifications.notify(p.shopUserId(), NotificationType.HIRE_REJECTED,
+                    p.influencerName() + " ab available nahi hai. Credit wapas mil gaya, doosra influencer chuno.",
+                    "/shop/hire-requests/" + r.getId(), "HIRE_REJECTED:" + r.getId(), "Request reject hui");
+        }
+    }
+
+    private void assertNotLeaving(UUID userId) {
+        if (users.findById(userId).map(u -> u.getDeletionRequestedAt() != null).orElse(false)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DELETION_PENDING",
+                    "Account delete request chalu hai. Aage kaam karna ho toh pehle use wapas lo");
+        }
+    }
+
     // ===== user disable =====
 
-    /** Khuli requests cancel (credit wapas). Approved videos wali request DISPUTED (admin dekhe). */
+    /**
+     * Khuli requests cancel (credit wapas). Approved videos wali request DISPUTED (admin dekhe).
+     */
     @Transactional
     public void onUserDisabled(UUID userId, Role role, UUID adminId) {
         List<UUID> ids = new ArrayList<>();
@@ -431,7 +486,9 @@ public class HireRequestService {
         return mapper.requestView(r, true);
     }
 
-    /** Kamaai: approved videos x rate (+ travel request poori hone par). Payout status payouts table se. */
+    /**
+     * Kamaai: approved videos x rate (+ travel request poori hone par). Payout status payouts table se.
+     */
     @Transactional(readOnly = true)
     public EarningsView earnings(UUID userId) {
         InfluencerProfile inf = influencerOf(userId);

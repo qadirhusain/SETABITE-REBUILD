@@ -56,6 +56,15 @@ management:
         include: health
 
 app:
+  account:
+    deletion-grace-days: ${ACCOUNT_DELETION_GRACE_DAYS:7}
+    deletion-cron: "0 0 4 * * *"      # har raat 4 baje
+  payment:
+    cron:
+      reconcile: "0 * * * * *"
+      refunds: "*/30 * * * * *"
+      expire: "20 * * * * *"
+      webhooks: "40 * * * * *"
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

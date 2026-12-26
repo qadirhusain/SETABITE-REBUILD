@@ -31,4 +31,8 @@ public interface RefundRepository extends JpaRepository<Refund, UUID> {
     boolean existsByPaymentIdAndStatus(UUID paymentId, RefundStatus status);
 
     boolean existsByRazorpayPaymentIdAndStatus(String razorpayPaymentId, RefundStatus status);
+
+    @Query("select count(r) from Refund r join Payment p on p.id = r.paymentId "
+            + "where p.userId = :userId and r.status in :statuses")
+    long countUnsettledForUser(@Param("userId") UUID userId, @Param("statuses") Collection<RefundStatus> statuses);
 }

@@ -20,6 +20,7 @@ import com.setabite.backend.shop.entity.ShopProfile;
 import com.setabite.backend.shop.enums.ShopStatus;
 import com.setabite.backend.shop.repository.ShopProfileRepository;
 import com.setabite.backend.shop.service.ShopProfileService;
+import com.setabite.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +48,7 @@ public class PlanOrderService {
     private final NotificationService notifications;
     private final AuditService audit;
     private final PaymentRepository payments;
+    private final UserRepository users;
 
     // ===== shopkeeper =====
 
@@ -58,6 +60,10 @@ public class PlanOrderService {
         if (shop.getStatus() != ShopStatus.VERIFIED) {
             throw new ApiException(HttpStatus.FORBIDDEN, "SHOP_NOT_VERIFIED",
                     "Plan kharidne ke liye pehle shop verification poori karo");
+        }
+        if (users.findById(userId).map(u -> u.getDeletionRequestedAt() != null).orElse(false)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DELETION_PENDING",
+                    "Account delete request chalu hai. Plan lena ho toh pehle use wapas lo");
         }
         Plan plan = plans.findById(planId).filter(Plan::isActive)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAN_NOT_FOUND", "Plan nahi mila"));

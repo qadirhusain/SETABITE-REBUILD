@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,4 +36,6 @@ public interface PayoutRepository extends JpaRepository<Payout, UUID> {
     @Query("update Payout p set p.status = :to where p.status = :from and p.hireRequestId = :requestId")
     int moveByRequest(@Param("requestId") UUID requestId, @Param("from") PayoutStatus from,
                       @Param("to") PayoutStatus to);
+
+    boolean existsByInfluencerIdAndStatusIn(UUID influencerId, Collection<PayoutStatus> statuses);
 }

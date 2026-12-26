@@ -73,4 +73,9 @@ public interface HireRequestRepository extends JpaRepository<HireRequest, UUID> 
     @Query("select r.id from HireRequest r where r.orderId = :orderId and r.status in :statuses")
     List<UUID> findIdsByOrderAndStatuses(@Param("orderId") UUID orderId,
                                          @Param("statuses") Collection<HireStatus> statuses);
+
+    @Query("select r.id from HireRequest r where r.status = :status and r.otherCity = true "
+            + "and r.travelPaise is null and r.acceptedAt < :before order by r.acceptedAt")
+    List<UUID> findIdsTravelPending(@Param("status") HireStatus status, @Param("before") Instant before,
+                                    Pageable pageable);
 }

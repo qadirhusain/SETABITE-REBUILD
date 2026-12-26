@@ -49,6 +49,7 @@ public class AdminInfluencerService {
     private final FileStorage storage;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final ReelOwnership reelOwnership;
 
     @Transactional(readOnly = true)
     public PageResponse<Summary> list(InfluencerStatus status, int page, int size) {
@@ -137,6 +138,7 @@ public class AdminInfluencerService {
             throw instagramTaken();
         }
 
+        reelOwnership.assertAllFree(p.getId());
         Instant now = Instant.now();
         p.setFollowersCount(r.followersCount());
         p.setFollowersCheckedAt(now);

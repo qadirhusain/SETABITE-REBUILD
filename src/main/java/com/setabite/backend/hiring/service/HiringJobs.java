@@ -29,6 +29,7 @@ public class HiringJobs {
             paymentSync.syncHire(id);              // Razorpay se confirm, tabhi cancel
             hireRequests.cancelUnpaidIfDue(id);
         });
+        each("travel charge time out", jobs.travelOverdue(), hireRequests::cancelTravelPendingIfDue);
         each("video auto approve", jobs.reviewOverdue(), hireVideos::autoApprove);
     }
 
@@ -37,6 +38,7 @@ public class HiringJobs {
     public void hourly() {
         each("order expiry", jobs.ordersPastExpiry(), lifecycle::expireIfDue);
         safely("influencer reminder", jobs::remindInfluencers);
+        safely("travel charge reminder", jobs::remindAdminsTravel);
         safely("client reminder", jobs::remindClients);
         safely("order expiry reminder", jobs::remindOrderExpiry);
     }

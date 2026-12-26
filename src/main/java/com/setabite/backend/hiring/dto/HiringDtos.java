@@ -74,7 +74,7 @@ public final class HiringDtos {
 
     // ---- views ----
     public record ServiceView(UUID id, ServiceType type, WorkStatus status, String details, Instant dueAt,
-                              String deliveredUrl) {
+                              String deliveredUrl, boolean hasLogo) {
     }
 
     public record OrderView(UUID id, UUID shopId, String shopName, UUID planId, String planName, long pricePaise,

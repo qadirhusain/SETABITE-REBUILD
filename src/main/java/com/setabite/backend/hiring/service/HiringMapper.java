@@ -51,7 +51,7 @@ public class HiringMapper {
 
     public ServiceView serviceView(OrderServiceItem s) {
         return new ServiceView(s.getId(), s.getType(), s.getStatus(), s.getDetails(), s.getDueAt(),
-                s.getDeliveredUrl());
+                s.getDeliveredUrl(), s.getLogoFileKey() != null);
     }
 
     public VideoView videoView(HireVideo v) {

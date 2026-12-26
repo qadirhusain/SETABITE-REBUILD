@@ -22,6 +22,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Iterator;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 @Component
 public class ImageProcessor {
@@ -36,6 +39,14 @@ public class ImageProcessor {
     private static final int SHOP_MAX_OUT_SIDE = 2000;
     private static final int SHOP_THUMB_SIDE = 400;
 
+    private static final int LOGO_MIN_LONG_SIDE = 300;
+    private static final int LOGO_MIN_SHORT_SIDE = 80;
+    private static final int LOGO_MAX_OUT_SIDE = 1024;
+
+    // 25 MP photo memory mein ~100 MB leti hai: ek saath do se zyada nahi
+    private static final Semaphore DECODE_SLOTS = new Semaphore(2, true);
+    private static final long DECODE_WAIT_SECONDS = 30;
+
     public record Processed(byte[] data, String contentType) {
     }
 
@@ -43,19 +54,53 @@ public class ImageProcessor {
     }
 
     public Processed profilePhoto(byte[] in) {
-        BufferedImage img = decode(in, MIN_SIDE, MIN_SIDE, "Photo kam se kam " + MIN_SIDE
-                + " px chaudi aur lambi honi chahiye");
-        BufferedImage out = orient(scaleToFit(img, MAX_OUT_SIDE), exifOrientation(in));
-        return new Processed(toJpeg(out, 0.85f), "image/jpeg");
+        return withSlot(() -> {
+            BufferedImage img = decode(in, MIN_SIDE, MIN_SIDE, MAX_OUT_SIDE, "Photo kam se kam " + MIN_SIDE
+                    + " px chaudi aur lambi honi chahiye");
+            BufferedImage out = orient(scaleToFit(img, MAX_OUT_SIDE, false), exifOrientation(in));
+            return new Processed(toJpeg(out, 0.85f), "image/jpeg");
+        });
     }
 
     public ShopPhotoResult shopPhoto(byte[] in) {
-        BufferedImage img = decode(in, SHOP_MIN_LONG_SIDE, SHOP_MIN_SHORT_SIDE,
-                "Photo kam se kam " + SHOP_MIN_LONG_SIDE + " px lambi (aur " + SHOP_MIN_SHORT_SIDE
-                        + " px chaudi) honi chahiye. Behtar quality ki photo lo");
-        BufferedImage full = orient(scaleToFit(img, SHOP_MAX_OUT_SIDE), exifOrientation(in));
-        BufferedImage thumb = scaleToFit(full, SHOP_THUMB_SIDE);
-        return new ShopPhotoResult(toJpeg(full, 0.88f), toJpeg(thumb, 0.8f), full.getWidth(), full.getHeight());
+        return withSlot(() -> {
+            BufferedImage img = decode(in, SHOP_MIN_LONG_SIDE, SHOP_MIN_SHORT_SIDE, SHOP_MAX_OUT_SIDE,
+                    "Photo kam se kam " + SHOP_MIN_LONG_SIDE + " px lambi (aur " + SHOP_MIN_SHORT_SIDE
+                            + " px chaudi) honi chahiye. Behtar quality ki photo lo");
+            BufferedImage full = orient(scaleToFit(img, SHOP_MAX_OUT_SIDE, false), exifOrientation(in));
+            BufferedImage thumb = scaleToFit(full, SHOP_THUMB_SIDE, false);
+            return new ShopPhotoResult(toJpeg(full, 0.88f), toJpeg(thumb, 0.8f), full.getWidth(), full.getHeight());
+        });
+    }
+
+    /** Logo PNG hi rehta hai taaki transparent background bacha rahe. */
+    public Processed logo(byte[] in) {
+        return withSlot(() -> {
+            BufferedImage img = decode(in, LOGO_MIN_LONG_SIDE, LOGO_MIN_SHORT_SIDE, LOGO_MAX_OUT_SIDE,
+                    "Logo kam se kam " + LOGO_MIN_LONG_SIDE + " px lamba (aur " + LOGO_MIN_SHORT_SIDE
+                            + " px chauda) hona chahiye");
+            BufferedImage out = orient(scaleToFit(img, LOGO_MAX_OUT_SIDE, true), exifOrientation(in));
+            return new Processed(toPng(out), "image/png");
+        });
+    }
+
+    private <T> T withSlot(Supplier<T> work) {
+        boolean acquired;
+        try {
+            acquired = DECODE_SLOTS.tryAcquire(DECODE_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            acquired = false;
+        }
+        if (!acquired) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SERVER_BUSY",
+                    "Server abhi busy hai, thodi der baad photo upload karo");
+        }
+        try {
+            return work.get();
+        } finally {
+            DECODE_SLOTS.release();
+        }
     }
 
     public void verifyDecodable(byte[] in) {
@@ -176,7 +221,8 @@ public class ImageProcessor {
 
     // ---------- internals ----------
 
-    private BufferedImage decode(byte[] in, int minLongSide, int minShortSide, String tooSmallMessage) {
+    private BufferedImage decode(byte[] in, int minLongSide, int minShortSide, int targetSide,
+                                 String tooSmallMessage) {
         if (isHeic(in)) {
             throw bad("HEIC_NOT_SUPPORTED", "HEIC photo supported nahi hai. Phone ki setting mein 'Most Compatible' "
                     + "ya photo ko JPG mein badal kar upload karo");
@@ -204,7 +250,13 @@ public class ImageProcessor {
                 if (Math.max(w, h) < minLongSide || Math.min(w, h) < minShortSide) {
                     throw bad("IMAGE_TOO_SMALL", tooSmallMessage);
                 }
-                return reader.read(0);
+                // bahut badi photo ko padhte waqt hi chhota karo (output se 2x bada rakhte hain)
+                ImageReadParam param = reader.getDefaultReadParam();
+                int step = Math.max(1, Math.max(w, h) / (targetSide * 2));
+                if (step > 1) {
+                    param.setSourceSubsampling(step, step, 0, 0);
+                }
+                return reader.read(0, param);
             } finally {
                 reader.dispose();
             }
@@ -216,18 +268,22 @@ public class ImageProcessor {
         }
     }
 
-    private BufferedImage scaleToFit(BufferedImage img, int maxSide) {
+    private BufferedImage scaleToFit(BufferedImage img, int maxSide, boolean keepAlpha) {
         int w = img.getWidth();
         int h = img.getHeight();
         double scale = Math.min(1.0, (double) maxSide / Math.max(w, h));
         int nw = Math.max(1, (int) Math.round(w * scale));
         int nh = Math.max(1, (int) Math.round(h * scale));
 
-        BufferedImage rgb = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_RGB);
+        boolean alpha = keepAlpha && img.getColorModel().hasAlpha();
+        BufferedImage rgb = new BufferedImage(nw, nh,
+                alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
         Graphics2D g = rgb.createGraphics();
         try {
-            g.setColor(Color.WHITE);
-            g.fillRect(0, 0, nw, nh);
+            if (!alpha) {
+                g.setColor(Color.WHITE);
+                g.fillRect(0, 0, nw, nh);
+            }
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             g.drawImage(img, 0, 0, nw, nh, null);
@@ -253,7 +309,7 @@ public class ImageProcessor {
             default -> new AffineTransform(0, -1, 1, 0, 0, w);
         };
         boolean swap = orientation >= 5;
-        BufferedImage out = new BufferedImage(swap ? h : w, swap ? w : h, BufferedImage.TYPE_INT_RGB);
+        BufferedImage out = new BufferedImage(swap ? h : w, swap ? w : h, src.getType());
         Graphics2D g = out.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -265,6 +321,9 @@ public class ImageProcessor {
     }
 
     static int exifOrientation(byte[] b) {
+        if (isPng(b)) {
+            return pngOrientation(b);
+        }
         if (!isJpeg(b)) {
             return 1;
         }
@@ -296,6 +355,20 @@ public class ImageProcessor {
                 return tiffOrientation(b, pos + 10, segEnd);
             }
             pos += 2 + len;
+        }
+        return 1;
+    }
+
+    // PNG mein orientation eXIf chunk mein hota hai (andar wahi TIFF format)
+    private static int pngOrientation(byte[] b) {
+        long pos = 8;
+        while (pos + 12 <= b.length) {
+            int at = (int) pos;
+            long n = u32(b, at, false);
+            if (b[at + 4] == 'e' && b[at + 5] == 'X' && b[at + 6] == 'I' && b[at + 7] == 'f') {
+                return tiffOrientation(b, at + 8, (int) Math.min(b.length, pos + 8 + n));
+            }
+            pos += 12 + n;
         }
         return 1;
     }
@@ -363,6 +436,15 @@ public class ImageProcessor {
             throw new UncheckedIOException(e);
         } finally {
             writer.dispose();
+        }
+    }
+
+    private byte[] toPng(BufferedImage image) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(image, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 

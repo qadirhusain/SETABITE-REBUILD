@@ -2,6 +2,7 @@ package com.setabite.backend.common.exception;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -43,10 +44,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
+        // detail (SQL, values) sirf log mein, client ko kabhi nahi
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
-        return build(HttpStatus.CONFLICT, "CONFLICT",
-                "Data conflict hua: shayad yeh detail pehle se kahin use ho rahi hai ya kisi ne abhi badal di. "
-                        + "Dobara try karo.", Map.of());
+        IntegrityErrors.Result r = IntegrityErrors.describe(ex.getMostSpecificCause());
+        return build(r.status(), r.code(), r.message(), Map.of());
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleLock(PessimisticLockingFailureException ex) {
+        log.warn("Lock conflict: {}", ex.getMostSpecificCause().getMessage());
+        return build(HttpStatus.CONFLICT, "BUSY_RETRY",
+                "Isi data par abhi koi aur kaam chal raha hai. Thodi der baad dobara try karo.", Map.of());
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)

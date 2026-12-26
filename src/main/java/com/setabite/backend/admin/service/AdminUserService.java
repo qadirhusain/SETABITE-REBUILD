@@ -57,6 +57,9 @@ public class AdminUserService {
     @Transactional
     public MessageResponse enable(UUID adminId, UUID targetId) {
         User user = find(targetId);
+        if (user.getDeletedAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "ACCOUNT_DELETED", "Delete hua account wapas nahi aata");
+        }
         if (!user.isDisabled()) {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_DISABLED", "Account disabled nahi hai");
         }

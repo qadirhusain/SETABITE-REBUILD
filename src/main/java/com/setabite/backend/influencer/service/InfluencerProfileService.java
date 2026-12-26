@@ -58,6 +58,7 @@ public class InfluencerProfileService {
     private final FileStorage storage;
     private final ImageProcessor images;
     private final NotificationService notifications;
+    private final ReelOwnership reelOwnership;
 
     // ---------- profile ----------
 
@@ -129,6 +130,7 @@ public class InfluencerProfileService {
         if (reels.existsByInfluencerIdAndUrl(p.getId(), url)) {
             throw new ApiException(HttpStatus.CONFLICT, "REEL_EXISTS", "Yeh reel pehle se jodi hui hai");
         }
+        reelOwnership.assertFree(url, p.getId());
         InfluencerReel reel = new InfluencerReel();
         reel.setInfluencerId(p.getId());
         reel.setUrl(url);
@@ -189,6 +191,7 @@ public class InfluencerProfileService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "PROFILE_INCOMPLETE",
                     "Submit se pehle yeh poora karo: " + String.join(", ", missing));
         }
+        reelOwnership.assertAllFree(p.getId());
         InfluencerStatus from = p.getStatus();
         p.setStatus(InfluencerStatus.PENDING);
         p.setSubmittedAt(Instant.now());
